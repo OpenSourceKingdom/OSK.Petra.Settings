@@ -1,4 +1,4 @@
-<Project Sdk="Godot.NET.Sdk/4.4.0">
+﻿<Project Sdk="Godot.NET.Sdk/4.4.0">
 
 	<PropertyGroup>
 		<TargetFramework>net8.0</TargetFramework>
@@ -26,6 +26,7 @@
 	</ItemGroup>
 
 	<ItemGroup>
+		<PackageReference Include="OSK.Extensions.Petra.Godot.Roslyn" Version="0.8.0" />
 		<PackageReference Include="OSK.Petra.Godot.Framework.Build" Version="0.1.1" />
 	</ItemGroup>
 
