@@ -1,11 +1,12 @@
 using OSK.Expressions.Invoker.Ports;
 using System;
+using System.Reflection;
 
 namespace OSK.Petra.Settings.Internal;
 
-internal abstract class InvokerContext(Type settingType, string propertyName, IInvoker invoker)
+internal abstract class InvokerContext(Type settingType, PropertyInfo property, IInvoker invoker)
 {
-    public string PropertyName => propertyName;
+    public PropertyInfo Property => property;
 
     public Type SettingType => settingType;
 

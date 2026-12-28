@@ -1,19 +1,22 @@
 using OSK.Operations.Outputs.Models;
-using System;
-using System.Linq;
-using System.Threading;
-using System.Threading.Tasks;
 using OSK.Petra.Settings.Events;
 using OSK.Petra.Settings.Models;
 using OSK.Petra.Settings.Ports;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace OSK.Petra.Settings.Internal.Services;
 
-internal class SettingsWorkspace<TSettings>(SettingsContext settingsContext, ISettingComponentProvider componentProvider, ISettingsRepository<TSettings> settingsRepository) : ISettingsWorkspace<TSettings>
+internal class SettingsWorkspace<TSettings>(ISettingsGroupContext<TSettings> settingsContext, IReadOnlyCollection<string> loadErrors,
+    ISettingsRepository<TSettings> settingsRepository, ISettingComponentProvider? componentProvider) : ISettingsWorkspace<TSettings>
+    where TSettings : class
 {
     #region Variables
 
-    private TSettings _currentSettings = (TSettings)settingsContext.GetEffectiveSettings();
+    private TSettings _currentSettings = settingsContext.GetSettings();
 
     #endregion
 
@@ -21,8 +24,14 @@ internal class SettingsWorkspace<TSettings>(SettingsContext settingsContext, ISe
 
     public event Action<SettingWorkspaceEvent>? OnEvent;
 
+    public ISettingsGroupContext<TSettings> Context => settingsContext;
+
+    public IReadOnlyCollection<string> LoadErrors => loadErrors;
+
     public ISettingsContainer GetSettingsContainer()
-        => CreateSettingsContainer(settingsContext);
+        => componentProvider is null
+            ? throw new InvalidOperationException($"Setting components can not be created because no {nameof(ISettingComponentProvider)} was registered.")
+            : CreateSettingsContainer(settingsContext, componentProvider);
 
     public TSettings GetCurrentSettings()
         => _currentSettings;
@@ -32,30 +41,36 @@ internal class SettingsWorkspace<TSettings>(SettingsContext settingsContext, ISe
         settingsContext.ApplySettings(_currentSettings);
     }
 
-    public Task<Output<TSettings>> ApplySettingsAsync(CancellationToken cancellationToken = default)
+    public async Task<Output<TSettings>> ApplySettingsAsync(CancellationToken cancellationToken = default)
     {
-        _currentSettings = (TSettings)settingsContext.GetEffectiveSettings();
-        return settingsRepository.SaveAsync(_currentSettings, cancellationToken);
+        var settings = settingsContext.GetSettings();
+        var saveOutput = await settingsRepository.SaveAsync(settings, cancellationToken);
+        if (saveOutput.IsSuccessful)
+        {
+            _currentSettings = settings;
+            OnEvent?.Invoke(new SettingsAppliedEvent<TSettings>(settings));
+        }
+
+        return saveOutput;
     }
 
     public Task<Output<TSettings>> ApplyDefaultSettingsAsync(CancellationToken cancellationToken = default)
     {
         settingsContext.ApplyDefaults();
-        _currentSettings = (TSettings)settingsContext.GetEffectiveSettings();
-        return settingsRepository.SaveAsync(_currentSettings, cancellationToken);
+        return ApplySettingsAsync(cancellationToken);
     }
 
     #endregion
 
     #region Helpers
 
-    private SettingsContainer CreateSettingsContainer(ISettingsContext context)
+    private static SettingsContainer CreateSettingsContainer(ISettingsContext context, ISettingComponentProvider componentProvider)
         => new()
         {
             Name = context.Name,
             SettingsContext = context,
             Components = [.. context.Settings.Select(componentProvider.GetComponent).OfType<ISettingComponent>()],
-            SubContainers = [.. context.SubGroups.Select(CreateSettingsContainer)]
+            SubContainers = [.. context.SubGroups.Select(subGroup => CreateSettingsContainer(subGroup, componentProvider))]
         };
 
     #endregion

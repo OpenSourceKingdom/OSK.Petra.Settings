@@ -5,21 +5,40 @@ using OSK.Petra.Settings.Options;
 
 namespace OSK.Petra.Settings.Models;
 
+/// <summary>
+/// A number setting.
+/// </summary>
+/// <typeparam name="TNumeric">The type of the setting's value.</typeparam>
 public class NumericSetting<TNumeric>: Setting<TNumeric, NumericSettingOptions<TNumeric>>
     where TNumeric: struct, IComparable<TNumeric>
 {
     #region Constructors
 
+    /// <summary>
+    /// Creates a setting without a description or category.
+    /// </summary>
     public NumericSetting(string name, TNumeric defaultValue = default, NumericSettingOptions<TNumeric>? options = null)
         : this(name, null, null, defaultValue, options)
     {
     }
 
+    /// <summary>
+    /// Creates a setting without a category.
+    /// </summary>
     public NumericSetting(string name, string? description, TNumeric defaultValue = default, NumericSettingOptions<TNumeric>? options = null)
         : this(name, description, null, defaultValue, options)
     {
     }
 
+    /// <summary>
+    /// Creates a setting.
+    /// </summary>
+    /// <param name="name">The display name.</param>
+    /// <param name="description">Explains the setting to the player.</param>
+    /// <param name="category">A category to organize settings by.</param>
+    /// <param name="defaultValue">The default value.</param>
+    /// <param name="options">The values the setting accepts, or null to accept any number.</param>
+    /// <exception cref="ArgumentException">The name is empty, or the options contradict each other.</exception>
     public NumericSetting(string name, string? description, string? category, TNumeric defaultValue = default, NumericSettingOptions<TNumeric>? options = null)
         : base(name, description, category, defaultValue, options ?? NumericSettingOptions<TNumeric>.Default)
     {
@@ -29,6 +48,7 @@ public class NumericSetting<TNumeric>: Setting<TNumeric, NumericSettingOptions<T
 
     #region Setting Overrides
 
+    /// <inheritdoc/>
     public override Output Validate(TNumeric value)
     {
         if (Options.Min.HasValue && value.CompareTo(Options.Min.Value) < 0)

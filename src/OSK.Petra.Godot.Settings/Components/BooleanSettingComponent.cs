@@ -1,10 +1,13 @@
 using Godot;
-using System;
-using OSK.Petra.Settings.Models;
 using OSK.Petra.Godot.Settings.Scripts;
+using OSK.Petra.Settings.Models;
+using System;
 
 namespace OSK.Petra.Godot.Settings.Components;
 
+/// <summary>
+/// Shows an on/off setting as a button that switches between two textures.
+/// </summary>
 [GlobalClass]
 public partial class BooleanSettingComponent : GodotSettingComponent<BooleanSetting, bool>
 {
@@ -26,32 +29,22 @@ public partial class BooleanSettingComponent : GodotSettingComponent<BooleanSett
 
     #region GodotSettingComponent Overrides
 
-    protected override void InitializeComponent(BooleanSetting setting, bool currentValue)
+    /// <inheritdoc/>
+    protected override void InitializeComponent(BooleanSetting setting)
     {
         ArgumentNullException.ThrowIfNull(_nameLabel);
         ArgumentNullException.ThrowIfNull(_button);
         ArgumentNullException.ThrowIfNull(_onTexture);
         ArgumentNullException.ThrowIfNull(_offTexture);
 
-        _nameLabel.Text = setting.Name;
-        _button.Pressed += () =>
-        {
-            currentValue = !currentValue;
-            UpdateValue(currentValue);
-
-            ToggleButton(currentValue);
-        };
-
-        ToggleButton(currentValue);
+        _nameLabel.Text = SettingHandle.SettingName;
+        _button.Pressed += () => UpdateValue(!CurrentValue);
     }
 
-    #endregion
-
-    #region Helpers
-
-    private void ToggleButton(bool on)
+    /// <inheritdoc/>
+    protected override void DisplayValue(bool value)
     {
-        _button.TextureNormal = on
+        _button.TextureNormal = value
             ? _onTexture
             : _offTexture;
     }

@@ -17,11 +17,13 @@ internal class SingleChoiceSettingFactory<TValue> : SettingFactory<SingleChoiceS
 
     #region SettingFactory Overrides
 
-    protected override ISetting BuildSetting(PropertyInfo propertyInfo, string name, string? description, string? category, SingleChoiceSettingAttribute<TValue>? settingAttribute)
+    protected override ISetting BuildSetting(PropertyInfo propertyInfo, string name, string? description, string? category, object? initialValue, SingleChoiceSettingAttribute<TValue>? settingAttribute)
     {
-        var choiceAttributes = propertyInfo.GetCustomAttributes<ChoiceAttribute<TValue>>();
+        var choiceAttributes = propertyInfo.GetCustomAttributes<ChoiceAttribute<TValue>>().ToArray();
 
-        var defaultAttribute = choiceAttributes.FirstOrDefault(attribute => attribute.IsDefault) ?? choiceAttributes.FirstOrDefault();
+        var defaultAttribute = choiceAttributes.FirstOrDefault(attribute => attribute.IsDefault)
+            ?? choiceAttributes.FirstOrDefault(attribute => Equals(attribute.Value, initialValue))
+            ?? choiceAttributes.FirstOrDefault();
         var choiceDefault = defaultAttribute is null
             ? default
             : defaultAttribute.Value;

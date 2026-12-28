@@ -24,7 +24,7 @@ internal class SettingsService(IEnumerable<SettingFactoryDescriptor> customFacto
             new(typeof(SingleChoiceSettingFactory<>), (_, gameSettingAttribute) => IsSingleChoiceAttribute(gameSettingAttribute)),
             new(typeof(BooleanSettingFactory), (type, _) => type == typeof(bool)),
             new(typeof(StringSettingFactory), (type, _) => type == typeof(string)),
-            new(typeof(NumericSettingFactory<>), (type, _) => type.IsNumericType()),
+            new(typeof(NumericSettingFactory<>), (type, _) => Nullable.GetUnderlyingType(type) is null && type.IsNumericType()),
             new(typeof(SingleChoiceSettingFactory<>), (type, gameSettingAttribute)
                 =>
                 {
@@ -54,14 +54,25 @@ internal class SettingsService(IEnumerable<SettingFactoryDescriptor> customFacto
         var context = CreateSettingsContext<TSettings>();
 
         var settingsRepository = serviceProvider.GetRequiredService<ISettingsRepository<TSettings>>();
-        var applySettingsOutput = await settingsRepository.ApplySettingsAsync(context, cancellationToken);
-        if (!applySettingsOutput.IsSuccessful)
+        var loadOutput = await settingsRepository.LoadAsync(cancellationToken);
+        if (!loadOutput.IsSuccessful && loadOutput.StatusCode.Status != OutputStatus.DataNotFound)
         {
-            return applySettingsOutput.As<ISettingsWorkspace<TSettings>>();
+            return loadOutput.As<ISettingsWorkspace<TSettings>>();
         }
 
-        var workspace = (ISettingsWorkspace<TSettings>)ActivatorUtilities.CreateInstance<SettingsWorkspace<TSettings>>(serviceProvider, context);
-        return Out.Success(workspace);
+        IReadOnlyCollection<string> loadErrors = [];
+        if (loadOutput.IsSuccessful)
+        {
+            var applyOutput = context.ApplySettings(loadOutput.Data);
+            if (!applyOutput.IsSuccessful)
+            {
+                loadErrors = applyOutput.ErrorInformation.Messages;
+            }
+        }
+
+        // Components are only needed to build a UI, so games that don't show their settings can leave the provider out
+        var componentProvider = serviceProvider.GetService<ISettingComponentProvider>();
+        return Out.Success<ISettingsWorkspace<TSettings>>(new SettingsWorkspace<TSettings>(context, loadErrors, settingsRepository, componentProvider));
     }
 
     #endregion
@@ -72,7 +83,7 @@ internal class SettingsService(IEnumerable<SettingFactoryDescriptor> customFacto
         where TSettings: class
     {
         var settingsType = typeof(TSettings);
-        var context = (SettingsContext<TSettings>)CreateSettingsContext(settingsType, null);
+        var context = (SettingsContext<TSettings>)CreateSettingsContext(settingsType, null, null);
         return context;
     }
 
@@ -80,32 +91,46 @@ internal class SettingsService(IEnumerable<SettingFactoryDescriptor> customFacto
 
     #region Helpers
 
-    private SettingsContext CreateSettingsContext(Type settingsType, string? settingGroupName)
+    private SettingsContext CreateSettingsContext(Type settingsType, PropertyInfo? groupProperty, object? initialSettings)
     {
+        initialSettings ??= Activator.CreateInstance(settingsType)!;
+
         // These hold the sub groups' current values, so they must be rebuilt for every context rather than cached by type
         InvokerContext[] invokerContexts = [.. GetPropertyInvokerData(settingsType)
             .Select(data =>
             {
+                var propertyType = data.PropertyInfo.PropertyType;
                 var realType = data.PropertyInfo.GetPropertyType();
+                var invoker = InvokerFactory.CreateInvoker(data.InvokerType, data.PropertyInfo);
+                var initialValue = invoker.FastInvoke(initialSettings);
 
                 if (IsTypeCustomClass(realType))
                 {
-                    return (InvokerContext)new SettingsGroupInvokerContext(realType, data.PropertyInfo.Name,
-                        InvokerFactory.CreateInvoker(data.InvokerType, data.PropertyInfo), CreateSettingsContext(realType, data.PropertyInfo.Name));
+                    return (InvokerContext)new SettingsGroupInvokerContext(realType, data.PropertyInfo, invoker,
+                        CreateSettingsContext(realType, data.PropertyInfo, initialValue));
                 }
 
-                var factory = GetFactory(data.PropertyInfo.PropertyType, data.Attribute);
-                var setting = factory.BuildSetting(data.PropertyInfo, data.Attribute);
-                return new SettingInvokerContext(realType, data.PropertyInfo.Name, InvokerFactory.CreateInvoker(data.InvokerType, data.PropertyInfo), setting);
+                var setting = GetFactory(propertyType, data.Attribute).BuildSetting(data.PropertyInfo, initialValue, data.Attribute);
+                return new SettingInvokerContext(propertyType, data.PropertyInfo, invoker, setting);
             })];
 
-        var groupAttribute = settingsType.GetCustomAttribute<SettingGroupAttribute>();
-        var groupName = string.IsNullOrWhiteSpace(groupAttribute?.Name)
-            ? SettingNameFormatter.FormatName(string.IsNullOrWhiteSpace(settingGroupName) ? settingsType.Name : settingGroupName)
-            : groupAttribute!.Name!;
-
+        var groupName = GetGroupName(settingsType, groupProperty);
         var settingsContextType = typeof(SettingsContext<>).MakeGenericType(settingsType);
         return (SettingsContext)Activator.CreateInstance(settingsContextType, settingsType, groupName, invokerContexts)!;
+    }
+
+    private static string GetGroupName(Type settingsType, PropertyInfo? groupProperty)
+    {
+        var propertyGroupName = groupProperty?.GetCustomAttribute<SettingGroupAttribute>()?.Name;
+        if (!string.IsNullOrWhiteSpace(propertyGroupName))
+        {
+            return propertyGroupName!;
+        }
+
+        var typeGroupName = settingsType.GetCustomAttribute<SettingGroupAttribute>()?.Name;
+        return string.IsNullOrWhiteSpace(typeGroupName)
+            ? SettingNameFormatter.FormatName(groupProperty?.Name ?? settingsType.Name)
+            : typeGroupName!;
     }
 
     private IEnumerable<(Type InvokerType, PropertyInfo PropertyInfo, GameSettingAttribute? Attribute)> GetPropertyInvokerData(Type type)
@@ -134,7 +159,9 @@ internal class SettingsService(IEnumerable<SettingFactoryDescriptor> customFacto
         var descriptor = customFactoryDescriptors.Concat(_defaultFactoryDescriptors).FirstOrDefault(descriptor => descriptor.CanHandleProperty(propertyType, attribute));
         if (descriptor is null)
         {
-            throw new InvalidOperationException($"No factory was registered that could handle a setting of type {propertyType.FullName}.");
+            throw new InvalidOperationException(Nullable.GetUnderlyingType(propertyType) is { } underlyingType
+                ? $"Settings of the nullable type {underlyingType.FullName}? need a custom {nameof(SettingFactoryDescriptor)}. Use {underlyingType.FullName} instead, or register a factory that can handle it."
+                : $"No factory was registered that could handle a setting of type {propertyType.FullName}.");
         }
 
         var factoryType = descriptor.FactoryType.IsGenericType

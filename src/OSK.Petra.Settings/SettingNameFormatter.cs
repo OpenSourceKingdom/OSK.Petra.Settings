@@ -2,6 +2,9 @@ using System.Text.RegularExpressions;
 
 namespace OSK.Petra.Settings;
 
+/// <summary>
+/// Creates display names from property names.
+/// </summary>
 public static class SettingNameFormatter
 {
     #region Variables
@@ -12,6 +15,9 @@ public static class SettingNameFormatter
 
     #region Api
 
+    /// <summary>
+    /// Splits a Pascal case name into words, for example <c>MasterVolume</c> becomes <c>Master Volume</c>.
+    /// </summary>
     public static string FormatName(string name)
     {
         var splitName = PascalSplitRegEx.Replace(name, " $1");

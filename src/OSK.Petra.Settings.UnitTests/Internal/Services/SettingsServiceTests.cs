@@ -26,8 +26,6 @@ public class SettingsServiceTests
         var mockServiceProvider = new Mock<IServiceProvider>();
         mockServiceProvider.Setup(provider => provider.GetService(typeof(ISettingsRepository<TestGameSettings>)))
             .Returns(_mockRepository.Object);
-        mockServiceProvider.Setup(provider => provider.GetService(typeof(ISettingComponentProvider)))
-            .Returns(Mock.Of<ISettingComponentProvider>());
 
         _service = new SettingsService([], mockServiceProvider.Object);
     }
@@ -41,9 +39,7 @@ public class SettingsServiceTests
     {
         // Arrange
         var savedSettings = new TestGameSettings { StartingGold = 750, FrameLimit = 60, Audio = new() { MasterVolume = 0.25f } };
-        _mockRepository.Setup(repository => repository.ApplySettingsAsync(It.IsAny<ISettingsContext>(), It.IsAny<CancellationToken>()))
-            .Callback((ISettingsContext context, CancellationToken _) => context.ApplySettings(savedSettings))
-            .ReturnsAsync(Out.Success());
+        SetupLoad(Out.Success(savedSettings));
 
         // Act
         var output = await _service.OpenWorkspaceAsync<TestGameSettings>(TestContext.Current.CancellationToken);
@@ -60,19 +56,133 @@ public class SettingsServiceTests
     public async Task OpenWorkspaceAsync_RepositoryFails_ReturnsRepositoryError()
     {
         // Arrange
-        _mockRepository.Setup(repository => repository.ApplySettingsAsync(It.IsAny<ISettingsContext>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Out.DataNotFound());
+        SetupLoad(Out.InvalidRequest<TestGameSettings>("The file is corrupt."));
 
         // Act
         var output = await _service.OpenWorkspaceAsync<TestGameSettings>(TestContext.Current.CancellationToken);
 
         // Assert
-        Assert.Equal(OutputStatus.DataNotFound, output.StatusCode.Status);
+        Assert.Equal(OutputStatus.InvalidRequest, output.StatusCode.Status);
+    }
+
+    [Fact]
+    public async Task OpenWorkspaceAsync_NothingSaved_ReturnsWorkspaceWithDefaults()
+    {
+        // Arrange
+        SetupLoad(Out.DataNotFound<TestGameSettings>());
+
+        // Act
+        var output = await _service.OpenWorkspaceAsync<TestGameSettings>(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.True(output.IsSuccessful);
+        Assert.Empty(output.Data.LoadErrors);
+        Assert.Equal(500, output.Data.GetCurrentSettings().StartingGold);
+    }
+
+    [Fact]
+    public async Task OpenWorkspaceAsync_InvalidSavedValue_UsesDefaultAndReportsError()
+    {
+        // Arrange
+        SetupLoad(Out.Success(new TestGameSettings { StartingGold = -1, FrameLimit = 60 }));
+
+        // Act
+        var output = await _service.OpenWorkspaceAsync<TestGameSettings>(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.True(output.IsSuccessful);
+        Assert.Single(output.Data.LoadErrors);
+        Assert.Equal(500, output.Data.GetCurrentSettings().StartingGold);
+        Assert.Equal(60, output.Data.GetCurrentSettings().FrameLimit);
     }
 
     #endregion
 
     #region CreateSettingsContext
+
+    [Fact]
+    public void CreateSettingsContext_InitializedProperties_UsesInitialValuesAsDefaults()
+    {
+        // Arrange
+
+        // Act
+        var context = _service.CreateSettingsContext<TestInitializedSettings>();
+
+        // Assert
+        var settings = context.GetSettings();
+        Assert.True(settings.VSync);
+        Assert.Equal(TestQuality.High, settings.Quality);
+        Assert.True(settings.Audio.IsMuted);
+    }
+
+    [Fact]
+    public void CreateSettingsContext_AttributeDefaultOnInitializedProperty_UsesAttributeDefault()
+    {
+        // Arrange
+
+        // Act
+        var context = _service.CreateSettingsContext<TestInitializedSettings>();
+
+        // Assert
+        Assert.Equal(5, context.GetSettings().Lives);
+    }
+
+    [Fact]
+    public void CreateSettingsContext_InitialValueIsNotAChoice_UsesFirstChoice()
+    {
+        // Arrange
+
+        // Act
+        var context = _service.CreateSettingsContext<TestInitializedSettings>();
+
+        // Assert
+        Assert.Equal(1, context.GetSettings().Unmatched);
+    }
+
+    [Fact]
+    public void CreateSettingsContext_Groups_NamedByPropertyThenClassThenPropertyName()
+    {
+        // Arrange
+
+        // Act
+        var context = _service.CreateSettingsContext<TestGroupedSettings>();
+
+        // Assert
+        Assert.Equal(["Property Name", "Class Name", "Unnamed Group"], context.SubGroups.Select(group => group.Name));
+    }
+
+    [Fact]
+    public void CreateSettingsContext_InheritedProperties_AreIncluded()
+    {
+        // Arrange
+
+        // Act
+        var context = _service.CreateSettingsContext<TestDerivedSettings>();
+
+        // Assert
+        Assert.Equal([nameof(TestDerivedSettings.IsSurround), nameof(TestDerivedSettings.MasterVolume)], context.Settings.Select(handle => handle.Property.Name));
+    }
+
+    [Fact]
+    public void CreateSettingsContext_CustomFactory_BuildsCustomSetting()
+    {
+        // Arrange
+        var descriptor = new SettingFactoryDescriptor(typeof(TestCharSettingFactory), (type, _) => type == typeof(char));
+        var service = new SettingsService([descriptor], null!);
+
+        // Act
+        var context = service.CreateSettingsContext<TestUnsupportedSettings>();
+
+        // Assert
+        Assert.IsType<TestCharSetting>(Assert.Single(context.Settings).Setting);
+    }
+
+    [Fact]
+    public void CreateSettingsContext_NullableProperty_ThrowsInvalidOperationException()
+    {
+        // Arrange/Act/Assert
+        Assert.Throws<InvalidOperationException>(() => _service.CreateSettingsContext<TestNullableSettings>());
+    }
 
     [Fact]
     public void CreateSettingsContext_NestedGroupChangedInAnotherContext_KeepsOwnValues()
@@ -134,6 +244,14 @@ public class SettingsServiceTests
         // Arrange/Act/Assert
         Assert.Throws<InvalidOperationException>(() => _service.CreateSettingsContext<TestUnsupportedSettings>());
     }
+
+    #endregion
+
+    #region Helpers
+
+    private void SetupLoad(Output<TestGameSettings> output)
+        => _mockRepository.Setup(repository => repository.LoadAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(output);
 
     #endregion
 }

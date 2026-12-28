@@ -1,29 +1,32 @@
 namespace OSK.Petra.Settings.Models;
 
+/// <summary>
+/// The kind of text a setting accepts.
+/// </summary>
 public enum StringInputType
 {
     /// <summary>
-    /// Input only receives text
+    /// Letters and spaces.
     /// </summary>
     Text,
 
     /// <summary>
-    /// Input only receives numbers
+    /// Digits.
     /// </summary>
     Numbers,
 
     /// <summary>
-    /// Input can receive numbers or text
+    /// Letters and digits, without spaces.
     /// </summary>
     AlphaNumeric,
 
     /// <summary>
-    /// Input is expected to be an email style format
+    /// An email address.
     /// </summary>
     Email,
     
     /// <summary>
-    /// Input is expected to be a phone number style format
+    /// A phone number: digits, spaces and the characters <c>+ - ( )</c>.
     /// </summary>
     PhoneNumber
 }

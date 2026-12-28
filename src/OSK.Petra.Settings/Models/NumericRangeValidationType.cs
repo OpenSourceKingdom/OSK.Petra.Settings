@@ -1,39 +1,42 @@
 namespace OSK.Petra.Settings.Models;
 
+/// <summary>
+/// How a number is checked against zero.
+/// </summary>
 public enum NumericRangeValidationType
 {
     /// <summary>
-    /// All numebrs ever to exist in the continuity of life itself
+    /// Any number is allowed.
     /// </summary>
     All,
 
     /// <summary>
-    /// Numbers less than 0
+    /// Only numbers below zero.
     /// </summary>
     LessThanZero,
 
     /// <summary>
-    /// Numbers less than or equal to zero
+    /// Only zero and numbers below it.
     /// </summary>
-    LessThanOrEqualToZero,   // (-∞, 0]
+    LessThanOrEqualToZero,
 
     /// <summary>
-    /// Only Zero
+    /// Only zero.
     /// </summary>
     Zero,
 
     /// <summary>
-    /// Not Zero
+    /// Any number except zero.
     /// </summary>
     NonZero,
 
     /// <summary>
-    /// Numbers greather than or equal to zero
+    /// Only zero and numbers above it.
     /// </summary>
-    GreaterThanOrEqualToZero,   // [0, ∞)
+    GreaterThanOrEqualToZero,
 
     /// <summary>
-    /// Numbers greater than 0
+    /// Only numbers above zero.
     /// </summary>
     GreaterThanZero
 }

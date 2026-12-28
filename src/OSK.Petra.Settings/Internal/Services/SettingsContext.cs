@@ -1,10 +1,12 @@
 using OSK.Expressions.Invoker;
+using OSK.Operations.Outputs;
+using OSK.Operations.Outputs.Models;
+using OSK.Petra.Settings.Models;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Linq.Expressions;
-using OSK.Petra.Settings.Models;
 using Expression = System.Linq.Expressions.Expression;
 
 namespace OSK.Petra.Settings.Internal.Services;
@@ -13,10 +15,10 @@ internal abstract class SettingsContext(Type settingsType, string name, IEnumera
 {
     #region Variables
 
-    protected readonly Dictionary<string, SettingsGroupInvokerContext> SubGroupContexts = contexts.OfType<SettingsGroupInvokerContext>().ToDictionary(context => context.PropertyName);
+    protected readonly Dictionary<string, SettingsGroupInvokerContext> SubGroupContexts = contexts.OfType<SettingsGroupInvokerContext>().ToDictionary(context => context.Property.Name);
     protected readonly Dictionary<ISetting, SettingInvokerContext> SettingInvokerLookup = contexts.OfType<SettingInvokerContext>().ToDictionary(context => context.Setting);
     protected readonly Dictionary<string, SettingHandle> SettingHandleLookup = contexts.OfType<SettingInvokerContext>()
-                                                                                      .ToDictionary(context => context.PropertyName, context => (SettingHandle)Activator.CreateInstance(typeof(SettingHandle<>).MakeGenericType(context.SettingType), context.Setting)!);
+                                                                                      .ToDictionary(context => context.Property.Name, context => (SettingHandle)Activator.CreateInstance(typeof(SettingHandle<>).MakeGenericType(context.SettingType), context.Setting, context.Property)!);
 
     #endregion
 
@@ -76,7 +78,7 @@ internal abstract class SettingsContext(Type settingsType, string name, IEnumera
         foreach (var settingInvokerKvp in SettingInvokerLookup)
         {
             var defaultValue = settingInvokerKvp.Value.Setting.GetDefaultValue();
-            SettingHandleLookup[settingInvokerKvp.Value.PropertyName].SetValue(defaultValue);
+            SettingHandleLookup[settingInvokerKvp.Value.Property.Name].SetValue(defaultValue);
         }
         foreach (var subGroupContext in SubGroupContexts.Values)
         {
@@ -84,41 +86,50 @@ internal abstract class SettingsContext(Type settingsType, string name, IEnumera
         }
     }
 
-    public void ApplySettings(object? settings)
+    public Output ApplySettings(object? settings)
     {
-        if (!IsValidSettingsObject(settings))
+        if (settings is null || !settingsType.IsInstanceOfType(settings))
         {
-            return;
+            return Out.InvalidRequest($"Unable to apply settings to {Name} because the settings used were of type {settings?.GetType().FullName ?? "null"} but settings of type {settingsType.FullName} were expected.");
         }
+
+        var errors = new List<string>();
 
         foreach (var settingInvokerKvp in SettingInvokerLookup)
         {
             var currentValue = settingInvokerKvp.Value.Invoker.FastInvoke(settings);
 
-            var settingHandle = SettingHandleLookup[settingInvokerKvp.Value.PropertyName];
-            settingHandle.SetValue(currentValue);
+            var settingHandle = SettingHandleLookup[settingInvokerKvp.Value.Property.Name];
+            var setValueOutput = settingHandle.SetValue(currentValue);
+            if (!setValueOutput.IsSuccessful)
+            {
+                errors.AddRange(setValueOutput.ErrorInformation.Messages);
+            }
         }
         foreach (var subGroupContext in SubGroupContexts.Values)
         {
             var subGroupValue = subGroupContext.Invoker.FastInvoke(settings);
-            subGroupContext.SettingsGroup.ApplySettings(subGroupValue);
+            // Stored settings from an older version of the game may not have the group yet
+            if (subGroupValue is null)
+            {
+                continue;
+            }
+
+            var subGroupOutput = subGroupContext.SettingsGroup.ApplySettings(subGroupValue);
+            if (!subGroupOutput.IsSuccessful)
+            {
+                errors.AddRange(subGroupOutput.ErrorInformation.Messages);
+            }
         }
+
+        return errors.Count is 0
+            ? Out.Success()
+            : Out.Error(OutputStatus.InvalidRequest, errors);
     }
 
     #endregion
 
     #region Helpers
-
-    private bool IsValidSettingsObject([NotNullWhen(true)] object? settings)
-    {
-        var settingsObjectType = settings?.GetType();
-        if (settingsObjectType is null || settingsObjectType != settingsType)
-        {
-            return false;
-        }
-
-        return true;
-    }
 
     private bool TryGetSettingHandle(Expression expression, [NotNullWhen(true)] out SettingHandle? settingHandle)
     {
