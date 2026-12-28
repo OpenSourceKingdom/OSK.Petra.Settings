@@ -1,6 +1,7 @@
 using OSK.Operations.Outputs;
 using OSK.Operations.Outputs.Models;
 using System;
+using System.Globalization;
 using OSK.Petra.Settings.Options;
 
 namespace OSK.Petra.Settings.Models;
@@ -9,7 +10,7 @@ namespace OSK.Petra.Settings.Models;
 /// A number setting.
 /// </summary>
 /// <typeparam name="TNumeric">The type of the setting's value.</typeparam>
-public class NumericSetting<TNumeric>: Setting<TNumeric, NumericSettingOptions<TNumeric>>
+public class NumericSetting<TNumeric>: Setting<TNumeric, NumericSettingOptions<TNumeric>>, INumericSetting
     where TNumeric: struct, IComparable<TNumeric>
 {
     #region Constructors
@@ -43,6 +44,41 @@ public class NumericSetting<TNumeric>: Setting<TNumeric, NumericSettingOptions<T
         : base(name, description, category, defaultValue, options ?? NumericSettingOptions<TNumeric>.Default)
     {
     }
+
+    #endregion
+
+    #region INumericSetting
+
+    /// <inheritdoc/>
+    public double? Min => ToDouble(Options.Min);
+
+    /// <inheritdoc/>
+    public double? Max => ToDouble(Options.Max);
+
+    /// <inheritdoc/>
+    public bool IsWholeNumber => typeof(TNumeric) != typeof(float) && typeof(TNumeric) != typeof(double) && typeof(TNumeric) != typeof(decimal);
+
+    /// <inheritdoc/>
+    public object ConvertValue(double value)
+    {
+        var number = IsWholeNumber
+            ? Math.Round(value, MidpointRounding.AwayFromZero)
+            : value;
+
+        try
+        {
+            return Convert.ChangeType(number, typeof(TNumeric), CultureInfo.InvariantCulture);
+        }
+        catch (OverflowException)
+        {
+            // There is no generic way to get a number type's limits in .NET Standard, but they all have these fields
+            var limitName = number < 0 ? nameof(int.MinValue) : nameof(int.MaxValue);
+            return typeof(TNumeric).GetField(limitName)!.GetValue(null)!;
+        }
+    }
+
+    private static double? ToDouble(TNumeric? value)
+        => value.HasValue ? Convert.ToDouble(value.Value, CultureInfo.InvariantCulture) : null;
 
     #endregion
 

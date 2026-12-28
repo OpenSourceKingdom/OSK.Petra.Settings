@@ -22,6 +22,12 @@ public abstract class SettingFactory<TAttribute, TValue>: SettingFactory<TAttrib
     #region SettingFactory Overrides
 
     /// <inheritdoc/>
+    protected override ISetting BuildSetting(PropertyInfo propertyInfo, string name, string? description, string? category, object? initialValue, GameSettingAttribute? settingAttribute)
+        // Read here because the default can also be on a plain GameSettingAttribute, which isn't a TAttribute
+        => base.BuildSetting(propertyInfo, name, description, category,
+            settingAttribute is GameSettingAttribute<TValue> { HasDefault: true } defaultAttribute ? defaultAttribute.Default : initialValue, settingAttribute);
+
+    /// <inheritdoc/>
     protected override ISetting BuildSetting(PropertyInfo propertyInfo, string name, string? description, string? category, object? initialValue, TAttribute? settingAttribute)
     {
         var expectedPropertyType = typeof(TValue);
@@ -30,10 +36,7 @@ public abstract class SettingFactory<TAttribute, TValue>: SettingFactory<TAttrib
             throw new InvalidOperationException($"Setting Factory <-> Setting Type Mismatch. Setting Factory '{GetType().FullName}' expects properties of type '{expectedPropertyType.FullName}' but the provided setting '{name}' was of type '{propertyInfo.PropertyType.FullName}'");
         }
 
-        var defaultValue = settingAttribute is { HasDefault: true }
-            ? settingAttribute.Default
-            : (TValue?)initialValue;
-        return BuildSetting(propertyInfo, name, description, category, defaultValue, settingAttribute);
+        return BuildSetting(propertyInfo, name, description, category, (TValue?)initialValue, settingAttribute);
     }
 
     #endregion

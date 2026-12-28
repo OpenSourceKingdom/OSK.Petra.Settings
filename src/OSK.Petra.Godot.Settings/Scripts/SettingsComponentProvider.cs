@@ -10,7 +10,7 @@ namespace OSK.Petra.Godot.Settings.Scripts;
 /// Creates setting components from the scenes configured in the inspector.
 /// </summary>
 [GlobalClass]
-public partial class GodotSettingsComponentProvider : Node, ISettingComponentProvider
+public partial class SettingsComponentProvider : Node, ISettingComponentProvider
 {
     #region Variables
 

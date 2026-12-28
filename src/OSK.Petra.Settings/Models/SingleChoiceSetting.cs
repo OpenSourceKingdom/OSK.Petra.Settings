@@ -6,10 +6,10 @@ using System.Linq;
 namespace OSK.Petra.Settings.Models;
 
 /// <summary>
-/// A setting that can only be set to one of a fixed list of choices.
+/// A setting that can only be set to one of a list of choices.
 /// </summary>
 /// <typeparam name="TValue">The type of the setting's value.</typeparam>
-public class SingleChoiceSetting<TValue> : Setting<TValue>
+public class SingleChoiceSetting<TValue> : Setting<TValue>, ISingleChoiceSetting
 {
     #region Variables
 
@@ -55,6 +55,14 @@ public class SingleChoiceSetting<TValue> : Setting<TValue>
         Choices = choices is null ? [] : [.. choices];
         _validChoices = [.. Choices.Select(choice => choice.Value)];
     }
+
+    #endregion
+
+    #region ISingleChoiceSetting
+
+    /// <inheritdoc/>
+    public IReadOnlyCollection<ISettingChoice> GetChoices()
+        => Choices;
 
     #endregion
 

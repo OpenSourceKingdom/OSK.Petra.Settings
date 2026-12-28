@@ -25,7 +25,7 @@ public interface ISettingsWorkspace<TSettings>
     /// <remarks>
     /// 💡Notes:
     /// <list type="bullet">
-    /// <item>Handle <see cref="SettingsAppliedEvent{TSettings}"/> to use new settings in the game, such as turning on v-sync.</item>
+    /// <item><see cref="SettingsAppliedEvent{TSettings}"/> is raised after new settings were applied to the game by <see cref="Ports.ISettingsAdapter{TSettings}.Apply"/>.</item>
     /// <item>Opening a workspace doesn't raise an event, so use <see cref="GetCurrentSettings"/> for the settings the game starts with.</item>
     /// </list>
     /// </remarks>
@@ -79,7 +79,7 @@ public interface ISettingsWorkspace<TSettings>
     /// </list>
     /// </remarks>
     /// <param name="cancellationToken">Cancels saving.</param>
-    /// <returns>The saved settings, or the repository's error.</returns>
+    /// <returns>The saved settings, or the adapter's error.</returns>
     Task<Output<TSettings>> ApplyDefaultSettingsAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -92,6 +92,6 @@ public interface ISettingsWorkspace<TSettings>
     /// </list>
     /// </remarks>
     /// <param name="cancellationToken">Cancels saving.</param>
-    /// <returns>The saved settings, or the repository's error.</returns>
+    /// <returns>The saved settings, or the adapter's error.</returns>
     Task<Output<TSettings>> ApplySettingsAsync(CancellationToken cancellationToken = default);
 }

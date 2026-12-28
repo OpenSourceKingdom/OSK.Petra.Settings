@@ -28,8 +28,8 @@ public abstract partial class SettingsComponentDescriptor: Resource
     /// <summary>
     /// Creates the component from its scene.
     /// </summary>
-    public GodotSettingComponent CreateComponent()
-        => _component.Instantiate<GodotSettingComponent>();
+    public SettingComponent CreateComponent()
+        => _component.Instantiate<SettingComponent>();
 
     #endregion
 }

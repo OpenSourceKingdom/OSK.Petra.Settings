@@ -25,7 +25,7 @@ public class ServiceCollectionExtensionsTests
     #region AddGameSettings
 
     [Fact]
-    public async Task AddGameSettings_NoCustomRepository_KeepsAppliedSettingsInMemory()
+    public async Task AddGameSettings_NoCustomAdapter_KeepsAppliedSettingsInMemory()
     {
         // Arrange
         _services.AddGameSettings();
@@ -66,13 +66,13 @@ public class ServiceCollectionExtensionsTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void AddGameSettings_CustomRepository_IsUsedInsteadOfDefault(bool registerFirst)
+    public void AddGameSettings_CustomAdapter_IsUsedInsteadOfDefault(bool registerFirst)
     {
         // Arrange
-        var repository = Mock.Of<ISettingsRepository<TestGameSettings>>();
+        var adapter = Mock.Of<ISettingsAdapter<TestGameSettings>>();
         if (registerFirst)
         {
-            _services.AddSingleton(repository);
+            _services.AddSingleton(adapter);
         }
 
         // Act
@@ -81,9 +81,37 @@ public class ServiceCollectionExtensionsTests
         // Assert
         if (!registerFirst)
         {
-            _services.AddSingleton(repository);
+            _services.AddSingleton(adapter);
         }
-        Assert.Same(repository, _services.BuildServiceProvider().GetService<ISettingsRepository<TestGameSettings>>());
+        Assert.Same(adapter, _services.BuildServiceProvider().GetService<ISettingsAdapter<TestGameSettings>>());
+    }
+
+    #endregion
+
+    #region AddSettings
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AddSettings_BeforeOrAfterAddGameSettings_LoadsFromAdapter(bool registerFirst)
+    {
+        // Arrange
+        if (!registerFirst)
+        {
+            _services.AddGameSettings();
+        }
+        _services.AddSettings<TestGameSettings, TestGameSettingsAdapter>();
+        if (registerFirst)
+        {
+            _services.AddGameSettings();
+        }
+        var service = _services.BuildServiceProvider().GetRequiredService<ISettingsService>();
+
+        // Act
+        var output = await service.OpenWorkspaceAsync<TestGameSettings>(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Equal(42, output.Data.GetCurrentSettings().StartingGold);
     }
 
     #endregion

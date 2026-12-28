@@ -23,7 +23,7 @@ public interface ISettingsService
     /// </remarks>
     /// <typeparam name="TSettings">The settings class. It needs a public parameterless constructor.</typeparam>
     /// <param name="cancellationToken">Cancels loading.</param>
-    /// <returns>The workspace, or the repository's error if the settings couldn't be loaded.</returns>
+    /// <returns>The workspace, or the adapter's error if the settings couldn't be loaded.</returns>
     /// <exception cref="System.InvalidOperationException">The class has a property with a type that isn't supported.</exception>
     Task<Output<ISettingsWorkspace<TSettings>>> OpenWorkspaceAsync<TSettings>(CancellationToken cancellationToken = default)
         where TSettings : class;

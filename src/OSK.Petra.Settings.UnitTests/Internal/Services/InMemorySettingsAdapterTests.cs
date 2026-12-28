@@ -4,19 +4,19 @@ using OSK.Petra.Settings.UnitTests._Helpers;
 
 namespace OSK.Petra.Settings.UnitTests.Internal.Services;
 
-public class InMemorySettingsRepositoryTests
+public class InMemorySettingsAdapterTests
 {
     #region Variables
 
-    private readonly InMemorySettingsRepository<TestGameSettings> _repository;
+    private readonly InMemorySettingsAdapter<TestGameSettings> _adapter;
 
     #endregion
 
     #region Constructors
 
-    public InMemorySettingsRepositoryTests()
+    public InMemorySettingsAdapterTests()
     {
-        _repository = new InMemorySettingsRepository<TestGameSettings>();
+        _adapter = new InMemorySettingsAdapter<TestGameSettings>();
     }
 
     #endregion
@@ -29,7 +29,7 @@ public class InMemorySettingsRepositoryTests
         // Arrange
 
         // Act
-        var output = await _repository.LoadAsync(TestContext.Current.CancellationToken);
+        var output = await _adapter.LoadAsync(TestContext.Current.CancellationToken);
 
         // Assert
         Assert.Equal(OutputStatus.DataNotFound, output.StatusCode.Status);
@@ -40,10 +40,10 @@ public class InMemorySettingsRepositoryTests
     {
         // Arrange
         var settings = new TestGameSettings();
-        await _repository.SaveAsync(settings, TestContext.Current.CancellationToken);
+        await _adapter.SaveAsync(settings, TestContext.Current.CancellationToken);
 
         // Act
-        var output = await _repository.LoadAsync(TestContext.Current.CancellationToken);
+        var output = await _adapter.LoadAsync(TestContext.Current.CancellationToken);
 
         // Assert
         Assert.Same(settings, output.Data);
@@ -60,7 +60,7 @@ public class InMemorySettingsRepositoryTests
         var settings = new TestGameSettings();
 
         // Act
-        var output = await _repository.SaveAsync(settings, TestContext.Current.CancellationToken);
+        var output = await _adapter.SaveAsync(settings, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.True(output.IsSuccessful);

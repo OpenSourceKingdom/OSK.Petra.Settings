@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 
 namespace OSK.Petra.Settings.Internal.Services;
 
-internal class InMemorySettingsRepository<TSettings> : ISettingsRepository<TSettings>
+internal class InMemorySettingsAdapter<TSettings> : ISettingsAdapter<TSettings>
     where TSettings : class
 {
     #region Variables
@@ -15,7 +15,7 @@ internal class InMemorySettingsRepository<TSettings> : ISettingsRepository<TSett
 
     #endregion
 
-    #region ISettingsRepository
+    #region ISettingsAdapter
 
     public Task<Output<TSettings>> LoadAsync(CancellationToken cancellationToken = default)
         => Task.FromResult(_settings is null

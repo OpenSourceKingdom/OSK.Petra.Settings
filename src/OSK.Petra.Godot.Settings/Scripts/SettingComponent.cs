@@ -12,12 +12,12 @@ namespace OSK.Petra.Godot.Settings.Scripts;
 /// <remarks>
 /// 💡Notes:
 /// <list type="bullet">
-/// <item>When you know the setting's type, use <see cref="GodotSettingComponent{TSetting, TValue}"/> instead.</item>
+/// <item>When you know the setting's type, use <see cref="SettingComponent{TSetting, TValue}"/> instead.</item>
 /// <item>The component follows changes to the setting while it's in the scene tree, including when changes are undone or reset.</item>
 /// </list>
 /// </remarks>
 [GlobalClass]
-public abstract partial class GodotSettingComponent: Control, ISettingComponent
+public abstract partial class SettingComponent: Control, ISettingComponent
 {
     #region ISettingComponent
 

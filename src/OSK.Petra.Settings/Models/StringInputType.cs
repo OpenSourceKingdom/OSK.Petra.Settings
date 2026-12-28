@@ -28,5 +28,10 @@ public enum StringInputType
     /// <summary>
     /// A phone number: digits, spaces and the characters <c>+ - ( )</c>.
     /// </summary>
-    PhoneNumber
+    PhoneNumber,
+
+    /// <summary>
+    /// Any text. Used for string properties without a <see cref="Attributes.StringSettingAttribute"/>.
+    /// </summary>
+    Any
 }

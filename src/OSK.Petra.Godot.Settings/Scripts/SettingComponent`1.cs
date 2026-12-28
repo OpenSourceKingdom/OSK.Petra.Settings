@@ -8,10 +8,10 @@ namespace OSK.Petra.Godot.Settings.Scripts;
 /// </summary>
 /// <typeparam name="TSetting">The type of the setting.</typeparam>
 /// <typeparam name="TValue">The type of the setting's value.</typeparam>
-public abstract partial class GodotSettingComponent<TSetting, TValue> : GodotSettingComponent
+public abstract partial class SettingComponent<TSetting, TValue> : SettingComponent
     where TSetting: ISetting<TValue>
 {
-    #region GodotSettingComponent Overrides
+    #region SettingComponent Overrides
 
     /// <inheritdoc/>
     protected override void InitializeComponent(ISettingHandle settingHandle)

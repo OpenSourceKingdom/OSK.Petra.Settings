@@ -11,7 +11,8 @@ using System.Threading.Tasks;
 namespace OSK.Petra.Settings.Internal.Services;
 
 internal class SettingsWorkspace<TSettings>(ISettingsGroupContext<TSettings> settingsContext, IReadOnlyCollection<string> loadErrors,
-    ISettingsRepository<TSettings> settingsRepository, ISettingComponentProvider? componentProvider) : ISettingsWorkspace<TSettings>
+    ISettingsAdapter<TSettings> settingsAdapter, ISettingComponentProvider? componentProvider,
+    SettingsProvider<TSettings>? settingsProvider) : ISettingsWorkspace<TSettings>
     where TSettings : class
 {
     #region Variables
@@ -44,10 +45,12 @@ internal class SettingsWorkspace<TSettings>(ISettingsGroupContext<TSettings> set
     public async Task<Output<TSettings>> ApplySettingsAsync(CancellationToken cancellationToken = default)
     {
         var settings = settingsContext.GetSettings();
-        var saveOutput = await settingsRepository.SaveAsync(settings, cancellationToken);
+        var saveOutput = await settingsAdapter.SaveAsync(settings, cancellationToken);
         if (saveOutput.IsSuccessful)
         {
             _currentSettings = settings;
+            settingsProvider?.SetCurrent(settings);
+            settingsAdapter.Apply(settings);
             OnEvent?.Invoke(new SettingsAppliedEvent<TSettings>(settings));
         }
 

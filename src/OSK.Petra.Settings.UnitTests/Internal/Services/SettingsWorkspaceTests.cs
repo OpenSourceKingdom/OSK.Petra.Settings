@@ -12,7 +12,7 @@ public class SettingsWorkspaceTests
 {
     #region Variables
 
-    private readonly Mock<ISettingsRepository<TestGameSettings>> _mockRepository;
+    private readonly Mock<ISettingsAdapter<TestGameSettings>> _mockAdapter;
     private readonly Mock<ISettingComponentProvider> _mockComponentProvider;
     private readonly List<SettingWorkspaceEvent> _events = [];
     private readonly SettingsWorkspace<TestGameSettings> _workspace;
@@ -23,12 +23,12 @@ public class SettingsWorkspaceTests
 
     public SettingsWorkspaceTests()
     {
-        _mockRepository = new Mock<ISettingsRepository<TestGameSettings>>();
-        _mockRepository.Setup(repository => repository.SaveAsync(It.IsAny<TestGameSettings>(), It.IsAny<CancellationToken>()))
+        _mockAdapter = new Mock<ISettingsAdapter<TestGameSettings>>();
+        _mockAdapter.Setup(adapter => adapter.SaveAsync(It.IsAny<TestGameSettings>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((TestGameSettings settings, CancellationToken _) => Out.Success(settings));
         _mockComponentProvider = new Mock<ISettingComponentProvider>();
 
-        _workspace = new SettingsWorkspace<TestGameSettings>(GameSettings.CreateSettingsContext<TestGameSettings>(), [], _mockRepository.Object, _mockComponentProvider.Object);
+        _workspace = new SettingsWorkspace<TestGameSettings>(GameSettings.CreateSettingsContext<TestGameSettings>(), [], _mockAdapter.Object, _mockComponentProvider.Object, null);
         _workspace.OnEvent += _events.Add;
     }
 
@@ -40,7 +40,7 @@ public class SettingsWorkspaceTests
     public void GetSettingsContainer_NoComponentProvider_ThrowsInvalidOperationException()
     {
         // Arrange
-        var workspace = new SettingsWorkspace<TestGameSettings>(GameSettings.CreateSettingsContext<TestGameSettings>(), [], _mockRepository.Object, null);
+        var workspace = new SettingsWorkspace<TestGameSettings>(GameSettings.CreateSettingsContext<TestGameSettings>(), [], _mockAdapter.Object, null, null);
 
         // Act/Assert
         Assert.Throws<InvalidOperationException>(() => workspace.GetSettingsContainer());
@@ -135,7 +135,38 @@ public class SettingsWorkspaceTests
         Assert.Equal(10, _workspace.GetCurrentSettings().StartingGold);
         var appliedEvent = Assert.IsType<SettingsAppliedEvent<TestGameSettings>>(Assert.Single(_events));
         Assert.Equal(10, appliedEvent.Settings.StartingGold);
-        _mockRepository.Verify(repository => repository.SaveAsync(It.Is<TestGameSettings>(settings => settings.StartingGold == 10), It.IsAny<CancellationToken>()), Times.Once);
+        _mockAdapter.Verify(adapter => adapter.SaveAsync(It.Is<TestGameSettings>(settings => settings.StartingGold == 10), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task ApplySettingsAsync_SaveSucceeds_AppliesSettingsBeforeRaisingEvent()
+    {
+        // Arrange
+        var calls = new List<string>();
+        _mockAdapter.Setup(adapter => adapter.Apply(It.IsAny<TestGameSettings>()))
+            .Callback((TestGameSettings settings) => calls.Add($"Apply {settings.StartingGold}"));
+        _workspace.OnEvent += _ => calls.Add("Event");
+        ChangeGold(10);
+
+        // Act
+        await _workspace.ApplySettingsAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Equal(["Apply 10", "Event"], calls);
+    }
+
+    [Fact]
+    public async Task ApplySettingsAsync_SaveFails_DoesNotApplySettings()
+    {
+        // Arrange
+        SetupFailedSave();
+        ChangeGold(10);
+
+        // Act
+        await _workspace.ApplySettingsAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        _mockAdapter.Verify(adapter => adapter.Apply(It.IsAny<TestGameSettings>()), Times.Never);
     }
 
     [Fact]
@@ -184,7 +215,7 @@ public class SettingsWorkspaceTests
         => _workspace.Context.ApplySettings(new TestGameSettings { StartingGold = gold, FrameLimit = 30 });
 
     private void SetupFailedSave()
-        => _mockRepository.Setup(repository => repository.SaveAsync(It.IsAny<TestGameSettings>(), It.IsAny<CancellationToken>()))
+        => _mockAdapter.Setup(adapter => adapter.SaveAsync(It.IsAny<TestGameSettings>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Out.InvalidRequest<TestGameSettings>("The disk is full."));
 
     private void SetupComponent(string propertyName, ISettingComponent component)

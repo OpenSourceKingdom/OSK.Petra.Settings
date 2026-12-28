@@ -35,12 +35,14 @@ internal class SingleChoiceSettingFactory<TValue>(IServiceProvider serviceProvid
         var attributeChoices = propertyInfo.GetCustomAttributes<ChoiceAttribute<TValue>>()
             .Select(choice => new SettingChoice<TValue>() { Name = choice.Name, Description = choice.Description, Value = choice.Value, IsDefault = choice.IsDefault })
             .ToArray();
+        var propertyName = $"{propertyInfo.DeclaringType?.FullName}.{propertyInfo.Name}";
         if (choiceProviderType is null)
         {
-            return attributeChoices;
+            return attributeChoices.Length > 0
+                ? attributeChoices
+                : throw new InvalidOperationException($"The setting {propertyName} has no choices. Add choice attributes or a choice provider.");
         }
 
-        var propertyName = $"{propertyInfo.DeclaringType?.FullName}.{propertyInfo.Name}";
         if (attributeChoices.Length > 0)
         {
             throw new InvalidOperationException($"The setting {propertyName} has both choice attributes and a choice provider, but only one of them can be used.");

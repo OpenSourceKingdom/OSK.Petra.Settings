@@ -9,7 +9,7 @@ namespace OSK.Petra.Settings.Attributes;
 /// <remarks>
 /// 💡Notes:
 /// <list type="bullet">
-/// <item>Null and empty values are rejected unless <see cref="AllowNull"/> and <see cref="AllowEmpty"/> are set. String properties without this attribute allow both.</item>
+/// <item>Null and empty values are rejected unless <see cref="AllowNull"/> and <see cref="AllowEmpty"/> are set. String properties without this attribute allow any text.</item>
 /// </list>
 /// </remarks>
 public class StringSettingAttribute: GameSettingAttribute<string>

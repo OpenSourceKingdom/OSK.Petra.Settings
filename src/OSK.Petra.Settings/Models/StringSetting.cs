@@ -108,6 +108,7 @@ public class StringSetting: Setting<string, StringSettingOptions>
             StringInputType.AlphaNumeric => (@"^[\p{L}\d]+$", "Input must only contain numeric or text characters."),
             StringInputType.Email => (@"^[^@\s]+@[^@\s]+\.[^@\s]+$", "Input must be in the form of an email."),
             StringInputType.PhoneNumber => (@"^[\d\+\-\(\) ]+$", "Input must be in the form of a phone number."),
+            StringInputType.Any => (string.Empty, "Input is not in the expected format."),
 
             _ => throw new NotImplementedException($"The input type {inputType} does not have a default regex pattern.")
         };

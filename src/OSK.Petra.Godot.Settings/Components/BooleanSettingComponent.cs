@@ -9,7 +9,7 @@ namespace OSK.Petra.Godot.Settings.Components;
 /// Shows an on/off setting as a button that switches between two textures.
 /// </summary>
 [GlobalClass]
-public partial class BooleanSettingComponent : GodotSettingComponent<BooleanSetting, bool>
+public partial class BooleanSettingComponent : SettingComponent<BooleanSetting, bool>
 {
     #region Variables
 
@@ -27,7 +27,7 @@ public partial class BooleanSettingComponent : GodotSettingComponent<BooleanSett
 
     #endregion
 
-    #region GodotSettingComponent Overrides
+    #region SettingComponent Overrides
 
     /// <inheritdoc/>
     protected override void InitializeComponent(BooleanSetting setting)

@@ -1,7 +1,7 @@
 namespace OSK.Petra.Settings.Events;
 
 /// <summary>
-/// Raised after settings were applied and saved, so the game can start using them.
+/// Raised after settings were saved and applied to the game.
 /// </summary>
 /// <typeparam name="TSettings">The settings class.</typeparam>
 /// <param name="settings">The settings that were applied.</param>

@@ -18,7 +18,7 @@ public enum SettingType
     /// </summary>
     String,
     /// <summary>
-    /// A setting with a fixed list of choices.
+    /// A setting with a list of choices.
     /// </summary>
     SingleChoice,
 }

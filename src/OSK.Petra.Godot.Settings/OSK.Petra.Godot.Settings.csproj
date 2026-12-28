@@ -3,7 +3,7 @@
 	<PropertyGroup>
 		<TargetFramework>net8.0</TargetFramework>
 
-		<Description>Provides the Godot integration for OSK.Petra.Settings, to store, retrieve, and apply game settings within Godot</Description>
+		<Description>Provides the Godot integration for OSK.Petra.Settings, with UI components such as sliders, toggles and dropdowns that let players view and change game settings</Description>
 		<PackageTags>OpenSourceKingdom, OpenSource, Petra, Game, Framework, Suite, Tool, Setting, Settings, Option, Preference, Configuration, Graphics, Gameplay, Godot</PackageTags>
 		<Title>OSK.Petra.Godot.Settings</Title>
 		<Authors>BlankDev117</Authors>

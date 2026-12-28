@@ -3,6 +3,7 @@ using OSK.Expressions.Invoker;
 using OSK.Operations.Outputs;
 using OSK.Operations.Outputs.Models;
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
@@ -53,8 +54,8 @@ internal class SettingsService(IEnumerable<SettingFactoryDescriptor> customFacto
     {
         var context = CreateSettingsContext<TSettings>();
 
-        var settingsRepository = serviceProvider.GetRequiredService<ISettingsRepository<TSettings>>();
-        var loadOutput = await settingsRepository.LoadAsync(cancellationToken);
+        var settingsAdapter = serviceProvider.GetRequiredService<ISettingsAdapter<TSettings>>();
+        var loadOutput = await settingsAdapter.LoadAsync(cancellationToken);
         if (!loadOutput.IsSuccessful && loadOutput.StatusCode.Status != OutputStatus.DataNotFound)
         {
             return loadOutput.As<ISettingsWorkspace<TSettings>>();
@@ -70,9 +71,18 @@ internal class SettingsService(IEnumerable<SettingFactoryDescriptor> customFacto
             }
         }
 
+        settingsAdapter.Configure(context);
+
         // Components are only needed to build a UI, so games that don't show their settings can leave the provider out
         var componentProvider = serviceProvider.GetService<ISettingComponentProvider>();
-        return Out.Success<ISettingsWorkspace<TSettings>>(new SettingsWorkspace<TSettings>(context, loadErrors, settingsRepository, componentProvider));
+
+        // A game can register its own provider, which is then responsible for its own updates
+        var settingsProvider = serviceProvider.GetService<ISettingsProvider<TSettings>>() as SettingsProvider<TSettings>;
+        var workspace = new SettingsWorkspace<TSettings>(context, loadErrors, settingsAdapter, componentProvider, settingsProvider);
+        settingsProvider?.SetCurrent(workspace.GetCurrentSettings());
+        settingsAdapter.Apply(workspace.GetCurrentSettings());
+
+        return Out.Success<ISettingsWorkspace<TSettings>>(workspace);
     }
 
     #endregion
@@ -110,8 +120,15 @@ internal class SettingsService(IEnumerable<SettingFactoryDescriptor> customFacto
                     throw new InvalidOperationException($"The single choice attribute on the setting {settingsType.FullName}.{data.PropertyInfo.Name} must be for the property's type, {propertyType.FullName}.");
                 }
 
-                if (!isSingleChoice && IsTypeCustomClass(realType))
+                // A custom factory can handle a class or struct that would otherwise be a group
+                var hasCustomFactory = customFactoryDescriptors.Any(descriptor => descriptor.CanHandleProperty(propertyType, data.Attribute));
+                if (!isSingleChoice && !hasCustomFactory && IsTypeCustomClass(realType))
                 {
+                    if (!CanBeGroup(realType))
+                    {
+                        throw new InvalidOperationException($"The setting {settingsType.FullName}.{data.PropertyInfo.Name} can not be a group of settings because its type, {realType.FullName}, is a collection, has no public parameterless constructor, or has no public properties with a setter. Use a settings class instead, or register a {nameof(SettingFactoryDescriptor)} that can handle it.");
+                    }
+
                     return (InvokerContext)new SettingsGroupInvokerContext(realType, data.PropertyInfo, invoker,
                         CreateSettingsContext(realType, data.PropertyInfo, initialValue));
                 }
@@ -141,13 +158,15 @@ internal class SettingsService(IEnumerable<SettingFactoryDescriptor> customFacto
 
     private IEnumerable<(Type InvokerType, PropertyInfo PropertyInfo, GameSettingAttribute? Attribute)> GetPropertyInvokerData(Type type)
     {
+        var propertyNames = new HashSet<string>();
         var currentType = type;
         while (currentType != null && currentType != typeof(object))
         {
             var settingProperties = currentType.GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly);
             foreach (var property in settingProperties)
             {
-                if (!property.CanWrite)
+                // An overridden property is declared on several classes, but it's only one setting
+                if (property.GetGetMethod() is null || property.GetSetMethod() is null || property.GetIndexParameters().Length > 0 || !propertyNames.Add(property.Name))
                 {
                     continue;
                 }
@@ -180,6 +199,13 @@ internal class SettingsService(IEnumerable<SettingFactoryDescriptor> customFacto
     private static bool IsSingleChoiceAttribute(GameSettingAttribute? attribute)
         => attribute?.GetType() is { IsGenericType: true } attributeType
             && attributeType.GetGenericTypeDefinition() == typeof(SingleChoiceSettingAttribute<>);
+
+    // Other types would lose their value, because groups are rebuilt from the properties inside them
+    private bool CanBeGroup(Type type)
+        => !typeof(IEnumerable).IsAssignableFrom(type)
+            && !type.IsAbstract
+            && (type.IsValueType || type.GetConstructor(Type.EmptyTypes) is not null)
+            && GetPropertyInvokerData(type).Any();
 
     private bool IsTypeCustomClass(Type type)
         => !type.IsPrimitive && type != typeof(string) && type != typeof(decimal) && !type.IsEnum;

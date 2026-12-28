@@ -67,7 +67,7 @@ public partial class SettingTypeComponentDescriptor : SettingsComponentDescripto
         {
             var settingProperties = _settingsScript.GetScriptType()?
                 .GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
-                .Where(settingProperty => settingProperty.CanWrite)
+                .Where(settingProperty => settingProperty.GetSetMethod() is not null)
                 .Select(settingProperty => settingProperty.Name) ?? [];
             property["hint_string"] = string.Join(",", settingProperties);
         }

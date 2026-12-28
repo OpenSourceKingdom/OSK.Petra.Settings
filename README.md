@@ -17,9 +17,10 @@ saving. It also describes each setting well enough for an engine integration to 
   and properties with another class as their type are groups of settings.
 - `ISettingsService`: The entry point. It loads a settings class and opens a workspace for it.
 - `ISettingsWorkspace<TSettings>`: Where settings are changed, then applied or undone together.
+- `ISettingsProvider<TSettings>`: Gives the current settings to code that only uses them.
 - `ISettingsContext` / `ISettingHandle`: The values being changed. A context holds a group of settings, and a handle holds one.
-- `ISettingsRepository<TSettings>`: Loads and saves a settings class. Each class has its own, so player settings and the settings
-  of a saved game can be stored in different places.
+- `ISettingsAdapter<TSettings>`: Loads, saves and applies a settings class. Each class has its own, so player settings and the
+  settings of a saved game can be stored in different places.
 - `ISettingComponentProvider`: Creates the UI component for a setting. It's only needed to show settings to the player.
 
 ## Getting started
@@ -56,7 +57,7 @@ Register the services:
 services.AddGameSettings();
 ```
 
-Then open a workspace, and use the settings:
+Then open a workspace, and change the settings:
 
 ```csharp
 var output = await settingsService.OpenWorkspaceAsync<MyGameSettings>();
@@ -68,16 +69,6 @@ if (!output.IsSuccessful)
 
 var workspace = output.Data;
 
-// Use the settings the game starts with, and any that are applied later
-UseSettings(workspace.GetCurrentSettings());
-workspace.OnEvent += workspaceEvent =>
-{
-    if (workspaceEvent is SettingsAppliedEvent<MyGameSettings> applied)
-    {
-        UseSettings(applied.Settings);
-    }
-};
-
 // Change values, then apply and save them, or go back to the last applied ones
 var changes = workspace.Context.GetSettings();
 changes.StartingGold = 1000;
@@ -87,41 +78,69 @@ await workspace.ApplySettingsAsync();
 workspace.UndoSettingChanges();
 ```
 
-## Storing settings
+## Using settings without changing them
 
-By default settings are only kept in memory, so they're lost when the game closes. Implement a repository to store them:
+Code that only needs to read settings doesn't need a workspace. Use `ISettingsProvider<TSettings>` instead:
 
 ```csharp
-public class JsonSettingsRepository<TSettings> : ISettingsRepository<TSettings>
-    where TSettings : class
+public class TowerSpawner(ISettingsProvider<MyGameSettings> settingsProvider)
 {
-    private readonly string _path = Path.Combine(AppContext.BaseDirectory, $"{typeof(TSettings).Name}.json");
+    public int GetStartingGold()
+        => settingsProvider.GetCurrent().StartingGold;
+}
+```
 
-    public async Task<Output<TSettings>> LoadAsync(CancellationToken cancellationToken = default)
+It returns the settings that were last loaded or applied by any workspace. Until one is opened it returns the defaults, so open a
+workspace when the game starts. Call `GetCurrent` each time you need the settings, and don't change the object it returns.
+
+## Storing and applying settings
+
+By default settings are only kept in memory, so they're lost when the game closes. Implement an adapter to store them, and to use
+them in the game:
+
+```csharp
+public class MyGameSettingsAdapter(IGameAudio audio) : ISettingsAdapter<MyGameSettings>
+{
+    private readonly string _path = Path.Combine(AppContext.BaseDirectory, "settings.json");
+
+    public async Task<Output<MyGameSettings>> LoadAsync(CancellationToken cancellationToken = default)
     {
         if (!File.Exists(_path))
         {
-            return Out.DataNotFound<TSettings>();
+            return Out.DataNotFound<MyGameSettings>();
         }
 
         var json = await File.ReadAllTextAsync(_path, cancellationToken);
-        return Out.Success(JsonSerializer.Deserialize<TSettings>(json)!);
+        return Out.Success(JsonSerializer.Deserialize<MyGameSettings>(json)!);
     }
 
-    public async Task<Output<TSettings>> SaveAsync(TSettings settings, CancellationToken cancellationToken = default)
+    public async Task<Output<MyGameSettings>> SaveAsync(MyGameSettings settings, CancellationToken cancellationToken = default)
     {
         await File.WriteAllTextAsync(_path, JsonSerializer.Serialize(settings), cancellationToken);
         return Out.Success(settings);
     }
+
+    // Optional: changes how settings are shown
+    public void Configure(ISettingsContext context)
+        => context.TrySetSettingHandleProperties<MyGameSettings>(settings => settings.Audio.MasterVolume, overrides => overrides.Name = audio.VolumeName);
+
+    // Optional: uses the settings in the game
+    public void Apply(MyGameSettings settings)
+        => audio.SetVolume(settings.Audio.MasterVolume);
 }
 ```
 
 ```csharp
-services.AddSingleton(typeof(ISettingsRepository<>), typeof(JsonSettingsRepository<>));
+services.AddSettings<MyGameSettings, MyGameSettingsAdapter>();
 ```
 
-Return `DataNotFound` when nothing was saved yet, and the defaults are used. Any other failure is returned from
-`OpenWorkspaceAsync`.
+- `IGameAudio` is a service of your own here. The adapter's dependencies come from the service collection.
+- Return `DataNotFound` when nothing was saved yet, and the defaults are used. Any other failure is returned from
+  `OpenWorkspaceAsync`.
+- `Apply` is called each time a workspace is opened, and after changes are saved. It can get the same settings again, so check for
+  changes first if applying them is noticeable, such as for the screen resolution.
+- For anything else that has to react to changes, the workspace raises a `SettingsAppliedEvent` after `Apply`.
+- Add an adapter for each settings class you want to store or apply. Any others are only kept in memory.
 
 ## Choices that are only known at runtime
 
@@ -162,16 +181,20 @@ public class ResolutionChoiceProvider(IScreen screen) : ISettingChoiceProvider<s
 ## Supported types
 
 `bool`, `string`, every number type, and single choice settings of any type. Classes and structs are groups of settings, unless
-the property is a single choice setting. For another simple type, or a nullable one such as `int?`, register a
-`SettingFactoryDescriptor` with your own `ISettingFactory`.
+the property is a single choice setting. For anything else, such as a list, a `DateTime` or a nullable type like `int?`, register
+a `SettingFactoryDescriptor` with your own `ISettingFactory`. Without one, opening a workspace throws an error that names the
+property.
+
+A `string` accepts any text by default. With a `[StringSetting]` attribute it only accepts letters and digits, unless you set its
+`InputType` or `ValidationPattern`.
 
 ## Godot
 
-1. Create a scene for each type of setting, with a `BooleanSettingComponent`, a `NumericSliderComponent` (for `float` settings), or
-   your own class that extends `GodotSettingComponent<TSetting, TValue>`.
+1. Create a scene for each type of setting, with a `BooleanSettingComponent`, a `NumericSliderComponent`, a
+   `SingleChoiceDropdownComponent`, or your own class that extends `SettingComponent<TSetting, TValue>`.
 2. Create a `SettingComponentInformation` resource, with a `SettingTypeComponentDescriptor` for each scene. A descriptor can be
    limited to the settings of one class, or to one property. The first one that matches is used, so put those at the top.
-3. Add a `GodotSettingsComponentProvider` node with that resource, and register it as the `ISettingComponentProvider`.
+3. Add a `SettingsComponentProvider` node with that resource, and register it as the `ISettingComponentProvider`.
 4. Register the services with `AddGodotGameSettings`, open a workspace, and add the components from `GetSettingsContainer` to your
    scene. They follow the values in the workspace, including when changes are undone or reset.
 

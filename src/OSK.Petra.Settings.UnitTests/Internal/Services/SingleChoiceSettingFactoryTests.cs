@@ -100,6 +100,7 @@ public class SingleChoiceSettingFactoryTests
     [Theory]
     [InlineData(typeof(TestMixedChoiceSettings))]
     [InlineData(typeof(TestWrongProviderSettings))]
+    [InlineData(typeof(TestNoChoiceSettings))]
     public void BuildSetting_InvalidChoiceSource_ThrowsInvalidOperationException(Type settingsType)
     {
         // Arrange
