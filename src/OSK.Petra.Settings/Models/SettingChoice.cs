@@ -20,4 +20,9 @@ public class SettingChoice<TValue>
     /// The value the setting gets when this is chosen.
     /// </summary>
     public TValue Value { get; set; } = default!;
+
+    /// <summary>
+    /// Whether the choice is the setting's default when it comes from a <see cref="Ports.ISettingChoiceProvider{TValue}"/>. If several are, the first one is used.
+    /// </summary>
+    public bool IsDefault { get; set; }
 }

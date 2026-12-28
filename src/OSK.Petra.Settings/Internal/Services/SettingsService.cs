@@ -104,7 +104,13 @@ internal class SettingsService(IEnumerable<SettingFactoryDescriptor> customFacto
                 var invoker = InvokerFactory.CreateInvoker(data.InvokerType, data.PropertyInfo);
                 var initialValue = invoker.FastInvoke(initialSettings);
 
-                if (IsTypeCustomClass(realType))
+                var isSingleChoice = IsSingleChoiceAttribute(data.Attribute);
+                if (isSingleChoice && data.Attribute!.GetType().GetGenericArguments()[0] != propertyType)
+                {
+                    throw new InvalidOperationException($"The single choice attribute on the setting {settingsType.FullName}.{data.PropertyInfo.Name} must be for the property's type, {propertyType.FullName}.");
+                }
+
+                if (!isSingleChoice && IsTypeCustomClass(realType))
                 {
                     return (InvokerContext)new SettingsGroupInvokerContext(realType, data.PropertyInfo, invoker,
                         CreateSettingsContext(realType, data.PropertyInfo, initialValue));
@@ -168,7 +174,7 @@ internal class SettingsService(IEnumerable<SettingFactoryDescriptor> customFacto
             ? descriptor.FactoryType.GetGenericTypeDefinition().MakeGenericType(propertyType)
             : descriptor.FactoryType;
 
-        return (ISettingFactory)Activator.CreateInstance(factoryType)!;
+        return (ISettingFactory)ActivatorUtilities.CreateInstance(serviceProvider, factoryType);
     }
 
     private static bool IsSingleChoiceAttribute(GameSettingAttribute? attribute)

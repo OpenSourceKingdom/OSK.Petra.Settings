@@ -13,7 +13,7 @@ namespace OSK.Petra.Settings;
 /// 💡Notes:
 /// <list type="bullet">
 /// <item>When you know the attribute or value type, use <see cref="SettingFactory{TAttribute}"/> or <see cref="SettingFactory{TAttribute, TValue}"/> instead.</item>
-/// <item>Factories need a public parameterless constructor.</item>
+/// <item>Factories are created with their constructor's dependencies taken from the service collection.</item>
 /// </list>
 /// </remarks>
 public abstract class SettingFactory : ISettingFactory

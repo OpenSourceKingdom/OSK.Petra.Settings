@@ -10,7 +10,7 @@ namespace OSK.Petra.Settings.Models;
 /// 💡Notes:
 /// <list type="bullet">
 /// <item>Add these to the service collection as singletons. They're checked before the built-in factories, in the order they were registered.</item>
-/// <item>Properties with a class or struct type are treated as groups of settings, so factories can't be used for them.</item>
+/// <item>Properties with a class or struct type are treated as groups of settings, so factories can't be used for them unless they have a <see cref="SingleChoiceSettingAttribute{TValue}"/>.</item>
 /// </list>
 /// </remarks>
 /// <param name="factoryType">The <see cref="Ports.ISettingFactory"/> to use. An open generic type, such as <c>typeof(MyFactory&lt;&gt;)</c>, is created with the property's type.</param>

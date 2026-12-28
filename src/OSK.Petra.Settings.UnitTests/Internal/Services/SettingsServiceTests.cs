@@ -1,6 +1,7 @@
 using Moq;
 using OSK.Operations.Outputs;
 using OSK.Operations.Outputs.Models;
+using OSK.Petra.Settings.Internal;
 using OSK.Petra.Settings.Internal.Services;
 using OSK.Petra.Settings.Models;
 using OSK.Petra.Settings.Ports;
@@ -26,6 +27,9 @@ public class SettingsServiceTests
         var mockServiceProvider = new Mock<IServiceProvider>();
         mockServiceProvider.Setup(provider => provider.GetService(typeof(ISettingsRepository<TestGameSettings>)))
             .Returns(_mockRepository.Object);
+
+        mockServiceProvider.Setup(provider => provider.GetService(typeof(IServiceProvider)))
+            .Returns(mockServiceProvider.Object);
 
         _service = new SettingsService([], mockServiceProvider.Object);
     }
@@ -168,13 +172,20 @@ public class SettingsServiceTests
     {
         // Arrange
         var descriptor = new SettingFactoryDescriptor(typeof(TestCharSettingFactory), (type, _) => type == typeof(char));
-        var service = new SettingsService([descriptor], null!);
+        var service = new SettingsService([descriptor], EmptyServiceProvider.Instance);
 
         // Act
         var context = service.CreateSettingsContext<TestUnsupportedSettings>();
 
         // Assert
         Assert.IsType<TestCharSetting>(Assert.Single(context.Settings).Setting);
+    }
+
+    [Fact]
+    public void CreateSettingsContext_SingleChoiceForAnotherType_ThrowsInvalidOperationException()
+    {
+        // Arrange/Act/Assert
+        Assert.Throws<InvalidOperationException>(() => _service.CreateSettingsContext<TestWrongAttributeTypeSettings>());
     }
 
     [Fact]

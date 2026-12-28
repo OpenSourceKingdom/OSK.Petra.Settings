@@ -41,6 +41,28 @@ public class ServiceCollectionExtensionsTests
         Assert.Equal(42, secondOutput.Data.GetCurrentSettings().StartingGold);
     }
 
+    [Fact]
+    public async Task AddGameSettings_SavedChoiceNoLongerAvailable_UsesDefaultAndReportsError()
+    {
+        // Arrange
+        var screen = new TestScreen();
+        _services.AddGameSettings();
+        _services.AddSingleton(screen);
+        var service = _services.BuildServiceProvider().GetRequiredService<ISettingsService>();
+        var firstOutput = await service.OpenWorkspaceAsync<TestDisplaySettings>(TestContext.Current.CancellationToken);
+        firstOutput.Data.Context.ApplySettings(new TestDisplaySettings { Resolution = new(1920, 1080) });
+        await firstOutput.Data.ApplySettingsAsync(TestContext.Current.CancellationToken);
+        screen.Resolutions.Remove(new(1920, 1080));
+
+        // Act
+        var secondOutput = await service.OpenWorkspaceAsync<TestDisplaySettings>(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Equal(new TestResolution(1920, 1080), firstOutput.Data.GetCurrentSettings().Resolution);
+        Assert.Equal(new TestResolution(1280, 720), secondOutput.Data.GetCurrentSettings().Resolution);
+        Assert.Single(secondOutput.Data.LoadErrors);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

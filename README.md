@@ -123,6 +123,35 @@ services.AddSingleton(typeof(ISettingsRepository<>), typeof(JsonSettingsReposito
 Return `DataNotFound` when nothing was saved yet, and the defaults are used. Any other failure is returned from
 `OpenWorkspaceAsync`.
 
+## Choices that are only known at runtime
+
+Some choices can't be listed in attributes, such as the resolutions a screen supports. Set a `ChoiceProvider` to get them while
+the game runs:
+
+```csharp
+public class GraphicsSettings
+{
+    [SingleChoiceSetting<string>(ChoiceProvider = typeof(ResolutionChoiceProvider))]
+    public string Resolution { get; set; } = "";
+}
+
+public class ResolutionChoiceProvider(IScreen screen) : ISettingChoiceProvider<string>
+{
+    public IEnumerable<SettingChoice<string>> GetChoices()
+        => screen.GetResolutions().Select(resolution => new SettingChoice<string>
+        {
+            Name = resolution,
+            Value = resolution,
+            IsDefault = resolution == screen.NativeResolution
+        });
+}
+```
+
+- `IScreen` is a service of your own here. The provider's dependencies come from the service collection, and the provider itself
+  doesn't have to be registered.
+- The choices are read each time a workspace is opened. A saved value that's no longer available is replaced by the default.
+- A setting uses either a `ChoiceProvider` or `[Choice]` attributes, not both.
+
 ## Defaults and validation
 
 - A default comes from the attribute when it's set there, otherwise from the property's initial value.
@@ -132,9 +161,9 @@ Return `DataNotFound` when nothing was saved yet, and the defaults are used. Any
 
 ## Supported types
 
-`bool`, `string`, every number type, and single choice settings of any of those types or an enum. Classes and structs are groups
-of settings. For another simple type, or a nullable one such as `int?`, register a `SettingFactoryDescriptor` with your own
-`ISettingFactory`.
+`bool`, `string`, every number type, and single choice settings of any type. Classes and structs are groups of settings, unless
+the property is a single choice setting. For another simple type, or a nullable one such as `int?`, register a
+`SettingFactoryDescriptor` with your own `ISettingFactory`.
 
 ## Godot
 

@@ -1,3 +1,4 @@
+using OSK.Petra.Settings.Internal;
 using OSK.Petra.Settings.Internal.Services;
 using OSK.Petra.Settings.Models;
 using OSK.Petra.Settings.UnitTests._Helpers;
@@ -16,7 +17,7 @@ public class SettingsContextTests
 
     public SettingsContextTests()
     {
-        _context = new SettingsService([], null!).CreateSettingsContext<TestGameSettings>();
+        _context = new SettingsService([], EmptyServiceProvider.Instance).CreateSettingsContext<TestGameSettings>();
     }
 
     #endregion

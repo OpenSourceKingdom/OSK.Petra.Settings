@@ -1,3 +1,4 @@
+using OSK.Petra.Settings.Internal;
 using OSK.Petra.Settings.Internal.Services;
 using OSK.Petra.Settings.Models;
 using System;
@@ -19,6 +20,7 @@ public static class GameSettings
     /// <list type="bullet">
     /// <item>Nothing is loaded or saved. To store settings, use <see cref="Ports.ISettingsService"/>.</item>
     /// <item>For values that may be invalid, such as ones from a file, create the context without settings and check the output of <see cref="ISettingsContext.ApplySettings"/>.</item>
+    /// <item>Choice providers need a public parameterless constructor here, because there's nothing to get their dependencies from.</item>
     /// </list>
     /// </remarks>
     /// <typeparam name="TSettings">The settings class. It needs a public parameterless constructor.</typeparam>
@@ -29,7 +31,7 @@ public static class GameSettings
     public static ISettingsGroupContext<TSettings> CreateSettingsContext<TSettings>(TSettings? settings = null)
         where TSettings : class
     {
-        var settingsService = new SettingsService([], null!);
+        var settingsService = new SettingsService([], EmptyServiceProvider.Instance);
         var context = settingsService.CreateSettingsContext<TSettings>();
 
         if (settings is null)

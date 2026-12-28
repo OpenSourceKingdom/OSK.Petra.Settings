@@ -33,6 +33,19 @@ public class GameSettingsTests
     }
 
     [Fact]
+    public void CreateSettingsContext_ChoiceProviderWithoutDependencies_UsesItsChoices()
+    {
+        // Arrange
+
+        // Act
+        var context = GameSettings.CreateSettingsContext<TestLanguageSettings>();
+
+        // Assert
+        Assert.Equal("fr", context.GetSettings().Language);
+        Assert.False(context.ApplySettings(new TestLanguageSettings { Language = "de" }).IsSuccessful);
+    }
+
+    [Fact]
     public void CreateSettingsContext_InvalidSettings_ThrowsArgumentException()
     {
         // Arrange
